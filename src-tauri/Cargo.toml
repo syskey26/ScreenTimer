@@ -14,17 +14,17 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-aes-gcm = "0.10"
+aes-gcm = "0.11"
 chrono = { version = "0.4", features = ["clock", "serde"] }
 getrandom = "0.3"
 hex = "0.4"
-hkdf = "0.12"
+hkdf = "0.13"
 local-ip-address = "0.6"
 mdns-sd = "0.22"
 rdev = "0.5.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
+sha2 = "0.11"
 tauri = { version = "2", features = ["image-png", "tray-icon"] }
 tauri-plugin-autostart = "2"
 tempfile = "3"

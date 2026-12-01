@@ -1,6 +1,6 @@
 use aes_gcm::{
-    aead::{Aead, KeyInit, Payload},
-    Aes256Gcm, Key, Nonce,
+    aead::{Aead, Key, KeyInit, Nonce, Payload},
+    Aes256Gcm,
 };
 use hkdf::Hkdf;
 use sha2::Sha256;
@@ -52,11 +52,14 @@ impl GroupCipher {
         getrandom::fill(&mut nonce_bytes)
             .map_err(|error| format!("could not generate an encryption nonce: {error}"))?;
 
-        let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&self.key));
-        let nonce = Nonce::from_slice(&nonce_bytes);
+        let key = Key::<Aes256Gcm>::try_from(self.key.as_slice())
+            .map_err(|_| "invalid group key length".to_string())?;
+        let cipher = Aes256Gcm::new(&key);
+        let nonce = Nonce::<Aes256Gcm>::try_from(nonce_bytes.as_slice())
+            .map_err(|_| "invalid encryption nonce length".to_string())?;
         let ciphertext = cipher
             .encrypt(
-                nonce,
+                &nonce,
                 Payload {
                     msg: plaintext,
                     aad: self.fingerprint.as_bytes(),
@@ -95,10 +98,14 @@ impl GroupCipher {
         let nonce_bytes: &[u8; NONCE_LEN] = envelope[fingerprint_end..nonce_end]
             .try_into()
             .map_err(|_| "encrypted network envelope has an invalid nonce".to_string())?;
-        let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&self.key));
+        let key = Key::<Aes256Gcm>::try_from(self.key.as_slice())
+            .map_err(|_| "invalid group key length".to_string())?;
+        let cipher = Aes256Gcm::new(&key);
+        let nonce = Nonce::<Aes256Gcm>::try_from(nonce_bytes.as_slice())
+            .map_err(|_| "network envelope has an invalid nonce".to_string())?;
         cipher
             .decrypt(
-                Nonce::from_slice(nonce_bytes),
+                &nonce,
                 Payload {
                     msg: &envelope[nonce_end..],
                     aad: self.fingerprint.as_bytes(),
