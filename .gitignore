@@ -5,7 +5,6 @@ src-tauri/gen/
 *.local
 *.log
 .DS_Store
-certs/macos-dev.key
-certs/*.p12
 log/
+certs/
 AGENTS.md

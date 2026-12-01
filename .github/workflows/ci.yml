@@ -2,15 +2,25 @@ name: CI
 
 on:
   push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  test-ubuntu:
+  test:
+    name: Test (Ubuntu)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -31,15 +41,20 @@ jobs:
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
-  build-desktop:
+  build:
+    name: Build (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        include:
+          - os: macos-latest
+            name: macOS-arm64
+          - os: windows-latest
+            name: Windows-x64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -47,8 +62,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      # 证书两个 secrets 都配置后,CI 产物与本地构建身份一致,
-      # macOS 的“输入监控”授权可以跨构建保留;未配置则产出 ad-hoc 构建。
+      # 配置两个 secrets 后产物使用与本地一致的稳定签名身份,macOS 的
+      # “输入监控”等 TCC 授权可跨构建保留;未配置则产出 ad-hoc 构建。
       - name: Import macOS signing identity (optional)
         if: runner.os == 'macOS'
         env:
@@ -68,7 +83,6 @@ jobs:
           security import "$CERT_PATH" -k build.keychain -P "$MACOS_SIGNING_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" build.keychain
           rm -f "$CERT_PATH"
-          # 从钥匙串动态提取签名身份名,避免硬编码与证书 CN 不一致。
           IDENTITY=$(security find-identity -v -p codesigning build.keychain | sed -nE 's/^ *[0-9]+\) "([^"]+)".*$/\1/p' | head -1)
           if [ -z "$IDENTITY" ]; then
             echo "codesigning identity not found after import"
@@ -76,15 +90,37 @@ jobs:
           fi
           echo "TAURI_SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
       - run: npm ci
+      - name: Build macOS bundle
+        if: runner.os == 'macOS'
+        run: npm run tauri:build
       - name: Build Windows installer
         if: runner.os == 'Windows'
         run: npm run tauri:build -- --bundles nsis
-      - name: Build macOS app
-        if: runner.os == 'macOS'
-        run: npm run tauri:build
       - name: Upload bundles
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: ScreenTimer-${{ matrix.os }}
+          name: ScreenTimer-${{ matrix.name }}
           path: src-tauri/target/release/bundle/**
           if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: ScreenTimer-*
+          merge-multiple: true
+      - name: Create GitHub release with installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files="$(find artifacts \( -name '*.dmg' -o -name '*-setup.exe' \) -type f)"
+          test -n "$files"
+          # shellcheck disable=SC2086
+          gh release create "$GITHUB_REF_NAME" $files --generate-notes --latest

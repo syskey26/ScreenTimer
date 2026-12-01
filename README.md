@@ -12,7 +12,7 @@ npm run tauri:dev      # development
 npm run tauri:build    # installers for the current platform
 ```
 
-CI builds signed Windows (NSIS) and macOS (.app/.dmg) bundles on every push — grab them from the [Actions](../../actions) artifacts.
+CI builds signed Windows (NSIS) and macOS (.app/.dmg) bundles on every push — grab them from the [Actions](../../actions) artifacts. Pushing a `v*` tag publishes a [Release](../../releases) with the installers.
 
 ## License
 
