@@ -90,11 +90,12 @@ jobs:
           # 把 build.keychain 加入用户搜索列表:codesign 按名字解析
           # 身份时只搜索搜索列表,默认 keychain 与搜索列表是两回事。
           security list-keychains -d user -s "$HOME/Library/Keychains/build.keychain" login.keychain-db
-          echo "--- identity diagnostics (non-fatal) ---"
-          security find-identity -v || true
-          security find-identity -v -p codesigning || true
-          sudo security dump-trust-settings -d || true
-          echo "TAURI_SIGNING_IDENTITY=ScreenTimer Development" >> "$GITHUB_ENV"
+          # 身份门禁:tauri(v2) 通过 APPLE_SIGNING_IDENTITY 读取签名身份。
+          if ! security find-identity -v -p codesigning | grep -q "ScreenTimer Development"; then
+            echo "expected codesigning identity missing"
+            exit 1
+          fi
+          echo "APPLE_SIGNING_IDENTITY=ScreenTimer Development" >> "$GITHUB_ENV"
       - run: npm ci
       - name: Build macOS bundle
         if: runner.os == 'macOS'
