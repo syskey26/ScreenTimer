@@ -3204,7 +3204,7 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "chrono",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "hex",
  "hkdf",
  "local-ip-address",
