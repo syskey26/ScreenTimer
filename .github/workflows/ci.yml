@@ -82,7 +82,12 @@ jobs:
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
           security import "$CERT_PATH" -k build.keychain -P "$MACOS_SIGNING_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" build.keychain
-          rm -f "$CERT_PATH"
+          # 自签链不在系统信任库,find-identity/codesign 不会把它当作有效
+          # 签名身份;将根 CA 显式加入 codeSign 策略信任。
+          ROOT_CERT="$RUNNER_TEMP/root-ca.crt"
+          security find-certificate -c "ScreenTimer Open Source Root CA" -p build.keychain > "$ROOT_CERT"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign "$ROOT_CERT"
+          rm -f "$CERT_PATH" "$ROOT_CERT"
           IDENTITY=$(security find-identity -v -p codesigning build.keychain | sed -nE 's/^ *[0-9]+\) "([^"]+)".*$/\1/p' | head -1)
           if [ -z "$IDENTITY" ]; then
             echo "codesigning identity not found after import"
