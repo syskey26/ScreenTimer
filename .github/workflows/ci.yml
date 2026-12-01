@@ -103,11 +103,30 @@ jobs:
       - name: Build Windows installer
         if: runner.os == 'Windows'
         run: npm run tauri:build -- --bundles nsis
-      - name: Upload bundles
+      # upload-artifact 不保留文件权限,直接上传 .app 会丢失可执行位;
+      # 用 ditto 归档才能保住权限、符号链接与代码签名。
+      - name: Stage macOS artifacts
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p staging
+          ditto -c -k --sequesterRsrc --keepParent \
+            src-tauri/target/release/bundle/macos/ScreenTimer.app \
+            staging/ScreenTimer-macos-arm64.app.zip
+          cp src-tauri/target/release/bundle/dmg/*.dmg staging/
+      - name: Upload macOS artifacts
+        if: runner.os == 'macOS'
         uses: actions/upload-artifact@v7
         with:
-          name: ScreenTimer-${{ matrix.name }}
-          path: src-tauri/target/release/bundle/**
+          name: ScreenTimer-macos-arm64
+          path: staging/*
+          compression-level: 0
+          if-no-files-found: error
+      - name: Upload Windows installer
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ScreenTimer-Windows-x64
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
 
   release:
