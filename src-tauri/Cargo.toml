@@ -16,7 +16,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 aes-gcm = "0.10"
 chrono = { version = "0.4", features = ["clock", "serde"] }
-getrandom = "0.3"
+getrandom = "0.4"
 hex = "0.4"
 hkdf = "0.12"
 local-ip-address = "0.6"
