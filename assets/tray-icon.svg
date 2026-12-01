@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- 模板化托盘图标:透明背景 + 独立眼睛轮廓。
+       macOS iconAsTemplate 只取 alpha 通道(颜色被忽略,自动适配
+       浅色/深色菜单栏);Windows 直接显示薄荷绿。应用主图标
+       assets/icon.svg 是带背景的全彩圆角矩形,直接当 template
+       用会被渲染成实心色块,不能复用。 -->
+  <g transform="translate(-163.85 -178.35) scale(1.32)">
+    <path d="M183 523c78-126 190-190 329-190s251 64 329 190c-78 126-190 190-329 190s-251-64-329-190Z" fill="none" stroke="#62d6ae" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="512" cy="523" r="150" fill="#62d6ae"/>
+  </g>
+</svg>

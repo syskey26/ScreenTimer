@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 pub const DEFAULT_USAGE_THRESHOLD_SECS: u64 = 30 * 60;
-pub const DEFAULT_IDLE_TIMEOUT_SECS: u64 = 60;
+pub const DEFAULT_IDLE_TIMEOUT_SECS: u64 = 300;
 pub const DEFAULT_REST_DURATION_SECS: u64 = 30;
 pub const DEFAULT_REMINDER_TIMEOUT_SECS: u64 = 5 * 60;
 
