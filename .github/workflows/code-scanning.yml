@@ -1,0 +1,58 @@
+name: Code scanning
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    name: CodeQL (JavaScript / TypeScript)
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v4
+
+  cargo-audit:
+    name: Audit Rust dependencies
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-audit and cargo-sarif
+        run: cargo install cargo-audit cargo-sarif --locked
+      - name: Audit dependencies
+        run: |
+          set +e
+          cargo audit --json --file src-tauri/Cargo.lock > /tmp/audit.json
+          status=$?
+          set -e
+          cargo sarif < /tmp/audit.json > audit.sarif
+          echo "AUDIT_STATUS=$status" >> "$GITHUB_ENV"
+      - name: Upload SARIF
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: audit.sarif
+          category: cargo-audit
+      - name: Fail on findings
+        if: env.AUDIT_STATUS != '0'
+        run: |
+          echo "cargo-audit reported findings (see the uploaded SARIF or the job log)"
+          exit 1
