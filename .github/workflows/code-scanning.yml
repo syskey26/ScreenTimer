@@ -28,31 +28,44 @@ jobs:
           languages: javascript-typescript
       - uses: github/codeql-action/analyze@v4
 
-  cargo-audit:
-    name: Audit Rust dependencies
+  clippy:
+    name: Clippy (Rust)
     runs-on: ubuntu-latest
     permissions:
       security-events: write
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install cargo-audit and cargo-sarif
-        run: cargo install cargo-audit cargo-sarif --locked
-      - name: Audit dependencies
+        with:
+          components: clippy
+      - name: Install clippy-sarif
+        run: cargo install clippy-sarif --locked
+      - name: Run clippy
         run: |
           set +e
-          cargo audit --json --file src-tauri/Cargo.lock > /tmp/audit.json
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --message-format=json -- -D warnings > clippy.json
           status=$?
           set -e
-          cargo sarif < /tmp/audit.json > audit.sarif
-          echo "AUDIT_STATUS=$status" >> "$GITHUB_ENV"
+          clippy-sarif < clippy.json > clippy.sarif
+          echo "CLIPPY_STATUS=$status" >> "$GITHUB_ENV"
       - name: Upload SARIF
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: audit.sarif
-          category: cargo-audit
+          sarif_file: clippy.sarif
+          category: clippy
       - name: Fail on findings
-        if: env.AUDIT_STATUS != '0'
+        if: env.CLIPPY_STATUS != '0'
         run: |
-          echo "cargo-audit reported findings (see the uploaded SARIF or the job log)"
+          echo "clippy reported findings (see the uploaded SARIF or the job log)"
           exit 1
+
+  cargo-audit:
+    name: Audit Rust dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Audit dependencies
+        run: cargo audit --file src-tauri/Cargo.lock
